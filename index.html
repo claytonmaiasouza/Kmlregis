@@ -70,16 +70,66 @@
     </section>
 
     <section class="panel panel-results" id="classifyPanel" hidden>
-      <h2>Classificação da Área</h2>
+      <h2>Classificação da Área e Curvas de Nível</h2>
 
       <div class="legend" id="classifyLegend"></div>
       <div class="stats-grid" id="classifyStatsGrid"></div>
 
       <p class="disclaimer">
         Classificação aproximada para fins de planejamento, baseada em declividade (SRTM) e
-        hidrografia do OpenStreetMap. <strong>Não substitui</strong> o CAR, a delimitação oficial
-        de Reserva Legal/APP conforme a Lei 12.651/2012, nem a ART de um engenheiro agrônomo ou
-        florestal habilitado.
+        hidrografia do OpenStreetMap; curvas de nível calculadas a partir da mesma grade de
+        altitude. <strong>Não substitui</strong> o CAR, a delimitação oficial de Reserva
+        Legal/APP conforme a Lei 12.651/2012, nem a ART de um engenheiro agrônomo ou florestal
+        habilitado.
+      </p>
+    </section>
+
+    <section class="panel panel-results" id="vegetationPanel" hidden>
+      <h2>Análise de Vegetação / Coloração</h2>
+
+      <div class="field-row" id="overlaySelectRow" hidden>
+        <label for="overlaySelect">Imagem encontrada no KML/KMZ</label>
+        <select id="overlaySelect"></select>
+      </div>
+
+      <div class="field-row">
+        <label for="vegImageInput">Ou envie sua própria foto aérea/drone (JPG/PNG)</label>
+        <input type="file" id="vegImageInput" accept="image/*">
+      </div>
+
+      <div class="bounds-grid" id="boundsGrid" hidden>
+        <div class="field-row">
+          <label for="boundNorth">Norte (latitude do topo)</label>
+          <input type="number" step="any" id="boundNorth" placeholder="-23.4400">
+        </div>
+        <div class="field-row">
+          <label for="boundSouth">Sul (latitude da base)</label>
+          <input type="number" step="any" id="boundSouth" placeholder="-23.4500">
+        </div>
+        <div class="field-row">
+          <label for="boundEast">Leste (longitude direita)</label>
+          <input type="number" step="any" id="boundEast" placeholder="-46.6300">
+        </div>
+        <div class="field-row">
+          <label for="boundWest">Oeste (longitude esquerda)</label>
+          <input type="number" step="any" id="boundWest" placeholder="-46.6400">
+        </div>
+      </div>
+
+      <button class="btn btn-primary" id="analyzeVegBtn" disabled>Analisar vegetação/coloração</button>
+      <div class="progress" id="vegProgress" hidden>
+        <div class="progress-bar" id="vegProgressBar"></div>
+        <span id="vegProgressLabel">Processando imagem…</span>
+      </div>
+
+      <div class="legend" id="vegLegend"></div>
+      <div class="stats-grid" id="vegStatsGrid"></div>
+
+      <p class="disclaimer">
+        Classificação de cor aproximada (índice de verde calculado a partir de RGB comum),
+        útil para identificar diferenças visuais de vegetação/cobertura do solo na imagem
+        fornecida. Não é um índice espectral científico (NDVI) — isso exigiria uma imagem com
+        banda infravermelha, normalmente só disponível via satélite com acesso pago/credenciado.
       </p>
     </section>
   </main>
@@ -95,5 +145,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="app.js"></script>
   <script src="classify.js"></script>
+  <script src="vegetation.js"></script>
 </body>
 </html>

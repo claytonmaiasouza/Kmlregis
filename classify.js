@@ -73,7 +73,12 @@ async function classifyArea() {
   setClassifyProgress(0.9, 'Classificando pontos…');
   const classified = classifyNodes(grid, polygon, waterFeatures);
 
+  setClassifyProgress(0.95, 'Calculando curvas de nível…');
+  const contours = computeContours(grid, polygon);
+
   renderClassification(classified, grid, polygon);
+  renderContours(contours);
+  renderContourInfo(contours);
 
   classifyPanel.hidden = false;
   classifyPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -333,6 +338,127 @@ function classifyNodes(grid, polygon, waterFeatures) {
 }
 
 /* ---------------------------------------------------------------------- */
+/* Curvas de nível (marching squares sobre a grade de altitude)           */
+/* ---------------------------------------------------------------------- */
+
+const CONTOUR_TARGET_LINES = 8;
+const CONTOUR_COLOR = '#8a5a2b';
+
+function computeContours(grid, polygon) {
+  let minEle = Infinity;
+  let maxEle = -Infinity;
+  for (const n of grid.nodes) {
+    if (n.ele < minEle) minEle = n.ele;
+    if (n.ele > maxEle) maxEle = n.ele;
+  }
+  if (!Number.isFinite(minEle) || maxEle - minEle < 1) {
+    return { interval: 0, levels: [], segmentsByLevel: {} };
+  }
+
+  const interval = niceInterval((maxEle - minEle) / CONTOUR_TARGET_LINES);
+  const firstLevel = Math.ceil(minEle / interval) * interval;
+
+  const levels = [];
+  for (let lvl = firstLevel; lvl < maxEle; lvl += interval) levels.push(lvl);
+
+  const segmentsByLevel = {};
+  levels.forEach((lvl) => (segmentsByLevel[lvl] = []));
+
+  for (let r = 0; r < grid.rows - 1; r++) {
+    for (let c = 0; c < grid.cols - 1; c++) {
+      const sw = nodeAt(grid, r, c);
+      const se = nodeAt(grid, r, c + 1);
+      const ne = nodeAt(grid, r + 1, c + 1);
+      const nw = nodeAt(grid, r + 1, c);
+
+      const cellCenter = { lat: (sw.lat + ne.lat) / 2, lon: (sw.lon + ne.lon) / 2 };
+      if (!pointInPolygon(cellCenter, polygon)) continue;
+
+      for (const lvl of levels) {
+        const segs = marchingSquaresCell(sw, se, ne, nw, lvl);
+        if (segs.length) segmentsByLevel[lvl].push(...segs);
+      }
+    }
+  }
+
+  return { interval, levels, segmentsByLevel };
+}
+
+// Encontra os cruzamentos da célula (4 cantos: sw, se, ne, nw) com o nível de
+// altitude dado. No caso ambíguo de "sela" (4 cruzamentos), os pares são
+// simplesmente conectados na ordem encontrada — uma simplificação aceitável
+// para visualização, sem impacto relevante num terreno real.
+function marchingSquaresCell(sw, se, ne, nw, level) {
+  const edges = [
+    [sw, se],
+    [se, ne],
+    [ne, nw],
+    [nw, sw],
+  ];
+  const crossings = [];
+  for (const [p1, p2] of edges) {
+    const above1 = p1.ele >= level;
+    const above2 = p2.ele >= level;
+    if (above1 !== above2) {
+      const t = (level - p1.ele) / (p2.ele - p1.ele);
+      crossings.push({
+        lat: p1.lat + t * (p2.lat - p1.lat),
+        lon: p1.lon + t * (p2.lon - p1.lon),
+      });
+    }
+  }
+  if (crossings.length === 2) return [[crossings[0], crossings[1]]];
+  if (crossings.length === 4) return [[crossings[0], crossings[1]], [crossings[2], crossings[3]]];
+  return [];
+}
+
+// Arredonda um intervalo "cru" para um valor redondo (1/2/5 × potência de 10),
+// mesma lógica usada em bibliotecas de gráficos para escolher grades de eixo.
+function niceInterval(raw) {
+  if (!Number.isFinite(raw) || raw <= 0) return 1;
+  const exponent = Math.floor(Math.log10(raw));
+  const fraction = raw / 10 ** exponent;
+  let niceFraction;
+  if (fraction <= 1) niceFraction = 1;
+  else if (fraction <= 2) niceFraction = 2;
+  else if (fraction <= 5) niceFraction = 5;
+  else niceFraction = 10;
+  return niceFraction * 10 ** exponent;
+}
+
+function renderContours(contours) {
+  const map = ensureMap();
+  if (state.contourLayer) map.removeLayer(state.contourLayer);
+
+  if (!contours.levels.length) {
+    state.contourLayer = null;
+    return;
+  }
+
+  const layer = L.layerGroup();
+  contours.levels.forEach((lvl) => {
+    const segments = contours.segmentsByLevel[lvl];
+    if (!segments.length) return;
+    const latlngSegments = segments.map((seg) => seg.map((p) => [p.lat, p.lon]));
+    L.polyline(latlngSegments, { color: CONTOUR_COLOR, weight: 1.5, opacity: 0.85 })
+      .bindTooltip(`${Math.round(lvl)} m`, { sticky: true })
+      .addTo(layer);
+  });
+
+  layer.addTo(map);
+  state.contourLayer = layer;
+}
+
+function renderContourInfo(contours) {
+  const note = document.createElement('span');
+  note.className = 'legend-item';
+  note.innerHTML = contours.levels.length
+    ? `<span class="legend-swatch" style="background:${CONTOUR_COLOR}"></span>Curvas de nível a cada ${Math.round(contours.interval)} m`
+    : `<span class="legend-swatch" style="background:${CONTOUR_COLOR}"></span>Curvas de nível: relevo praticamente plano, sem variação suficiente`;
+  classifyLegend.appendChild(note);
+}
+
+/* ---------------------------------------------------------------------- */
 /* Renderização                                                           */
 /* ---------------------------------------------------------------------- */
 
@@ -358,8 +484,9 @@ function renderClassification(nodes, grid, polygon) {
 
   const outline = L.polygon(
     polygon.map((p) => [p.lat, p.lon]),
-    { color: '#e8ecf6', weight: 2, fillOpacity: 0 }
+    { color: '#e8ecf6', weight: 3, fillOpacity: 0 }
   );
+  outline.bindTooltip('Contorno da propriedade (KML)');
   outline.addTo(layer);
 
   layer.addTo(map);

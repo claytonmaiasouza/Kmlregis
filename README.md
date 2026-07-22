@@ -48,14 +48,35 @@ Ou publique a pasta em qualquer hospedagem estática (GitHub Pages, Netlify, Ver
    - **Importante**: é uma classificação aproximada para planejamento inicial — não substitui
      o CAR, a delimitação oficial de Reserva Legal/APP nem a ART de um profissional habilitado
      (engenheiro agrônomo ou florestal).
+9. **Curvas de nível**: geradas junto com a classificação de área, a partir da mesma grade de
+   altitude (nenhuma chamada extra de API). Usa o algoritmo *marching squares* para traçar as
+   isolinhas; o intervalo entre curvas é escolhido automaticamente (valor "redondo" que produz
+   ~8 linhas) e mostrado na legenda.
+10. **Análise de vegetação/coloração**: identifica diferenças de cor (proxy de vegetação) a
+    partir de uma imagem real da propriedade:
+    - Detecta automaticamente um `<GroundOverlay>` já embutido no KML/KMZ (ex: foto de drone
+      colada sobre a área no Google Earth Pro) e usa essa imagem — **não** é possível usar a
+      imagem de satélite "ao vivo" do Google Earth/Maps: os termos de uso do Google proíbem
+      extrair/analisar os pixels dela, e o navegador bloqueia essa leitura entre domínios (CORS).
+    - Se não houver overlay no arquivo, permite enviar sua própria foto (JPG/PNG) e informar os
+      4 limites geográficos (norte/sul/leste/oeste) manualmente.
+    - Calcula um índice de verde por pixel (*Excess Green* = `2G-R-B`, a partir de RGB comum,
+      sem precisar de banda infravermelha) e classifica em **vegetação densa**, **vegetação
+      rala/pastagem** e **solo exposto/outra coloração**, recortado pelo contorno da
+      propriedade.
+    - Resultado: imagem colorida sobreposta ao mapa + percentual de cada categoria.
+    - Para um índice de vegetação científico de verdade (NDVI, com infravermelho), seria
+      necessário satélite com acesso pago/credenciado (Sentinel Hub, Google Earth Engine) —
+      fora do escopo desta versão 100% client-side.
 
 ## Estrutura
 
 ```
 index.html               — layout da página
 style.css                — estilos (tema claro/escuro automático)
-app.js                    — parsing de KML/KMZ, geometria, chamadas de API, gráfico e mapa
-classify.js               — grade de amostragem, declividade, hidrografia (OSM) e classificação de área
+app.js                    — parsing de KML/KMZ (rotas e GroundOverlay), geometria, API de altitude, gráfico e mapa
+classify.js               — grade de amostragem, declividade, hidrografia (OSM), classificação de área e curvas de nível
+vegetation.js             — detecção/upload de imagem, índice de verde por pixel e overlay de vegetação
 exemplo.kml               — trajeto de exemplo (LineString) para testar o plano altimétrico
 exemplo-propriedade.kml   — polígono de exemplo para testar a classificação de área
 ```
@@ -64,7 +85,7 @@ exemplo-propriedade.kml   — polígono de exemplo para testar a classificação
 
 - [Leaflet](https://leafletjs.com/) — mapa
 - [Chart.js](https://www.chartjs.org/) — gráfico de elevação
-- [JSZip](https://stuk.github.io/jszip/) — leitura de `.kmz` (KML compactado)
+- [JSZip](https://stuk.github.io/jszip/) — leitura de `.kmz` (KML compactado) e de imagens embutidas nele
 
 ## Fontes de dados externas
 
@@ -72,6 +93,8 @@ exemplo-propriedade.kml   — polígono de exemplo para testar a classificação
   [Open-Elevation](https://open-elevation.com/).
 - Hidrografia: [OpenStreetMap via Overpass API](https://overpass-api.de/) (`natural=water`,
   `waterway=river|stream|canal|drain|ditch`).
+- Imagem para análise de vegetação/coloração: fornecida pelo próprio usuário (via
+  `GroundOverlay` do KML/KMZ ou upload manual) — nenhuma API de imagem de terceiros é usada.
 
 ## Limitações conhecidas
 
@@ -83,3 +106,12 @@ exemplo-propriedade.kml   — polígono de exemplo para testar a classificação
 - Os limiares de declividade e as faixas de APP usados são valores padrão simplificados da
   Lei 12.651/2012 — casos reais (topo de morro, várzeas, lagos > 20 ha etc.) têm regras
   adicionais que este app não modela.
+- Curvas de nível: nos raros casos de "sela" (célula da grade com padrão ambíguo de cruzamento),
+  o traçado pode ter uma pequena imprecisão visual local — sem impacto prático no relevo geral.
+- Overlay de imagem com `<gx:LatLonQuad>` (quadrilátero livre, não retangular) não é suportado;
+  apenas `<LatLonBox>` (retangular, com rotação opcional). Overlay com `href` remoto (KML não
+  compactado) pode falhar por bloqueio de CORS do servidor de origem — nesse caso, baixe a
+  imagem e use o upload manual.
+- A análise de vegetação/coloração é uma aproximação visual (índice de verde por RGB), não um
+  índice espectral científico — serve para identificar diferenças visuais, não para laudo
+  técnico.

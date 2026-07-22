@@ -12,7 +12,11 @@ const state = {
   mapLine: null,
   mapMarker: null,
   chart: null,
-  classifyLayer: null, // grupo de retângulos da classificação de área (ver classify.js)
+  classifyLayer: null,   // grupo de retângulos da classificação de área (ver classify.js)
+  contourLayer: null,    // curvas de nível (ver classify.js)
+  kmzZip: null,          // instância JSZip do KMZ carregado, se houver (ver vegetation.js)
+  groundOverlays: [],    // [{ name, href, box:{north,south,east,west,rotation}, supported }]
+  vegetationLayer: null, // overlay de imagem com a análise de cor (ver vegetation.js)
 };
 
 const MAX_PROFILE_POINTS = 250;
@@ -72,11 +76,23 @@ async function handleFile(file) {
   routePanel.hidden = true;
   mapPanel.hidden = true;
   if (typeof classifyPanel !== 'undefined') classifyPanel.hidden = true;
+  if (typeof vegetationPanel !== 'undefined') vegetationPanel.hidden = true;
+  state.kmzZip = null;
+  state.groundOverlays = [];
 
   try {
     const isKmz = /\.kmz$/i.test(file.name) || file.type === 'application/vnd.google-earth.kmz';
-    const kmlText = isKmz ? await extractKmlFromKmz(file) : await file.text();
+    let kmlText;
+    if (isKmz) {
+      const zip = await JSZip.loadAsync(file);
+      state.kmzZip = zip;
+      kmlText = await extractKmlFromKmz(zip);
+    } else {
+      kmlText = await file.text();
+    }
+
     const routes = parseKml(kmlText);
+    state.groundOverlays = parseGroundOverlaysFromText(kmlText);
 
     if (routes.length === 0) {
       showError('Nenhuma rota (LineString, Track ou Polígono) foi encontrada neste arquivo KML.');
@@ -86,6 +102,11 @@ async function handleFile(file) {
     state.routes = routes;
     populateRouteSelect(routes);
     routePanel.hidden = false;
+
+    if (typeof vegetationPanel !== 'undefined') {
+      vegetationPanel.hidden = false;
+      if (typeof onKmlLoaded === 'function') onKmlLoaded(state.groundOverlays);
+    }
   } catch (err) {
     console.error(err);
     showError('Não foi possível ler o arquivo: ' + err.message);
@@ -101,11 +122,47 @@ function hideError() {
   fileError.textContent = '';
 }
 
-async function extractKmlFromKmz(file) {
-  const zip = await JSZip.loadAsync(file);
+async function extractKmlFromKmz(zip) {
   const kmlEntry = Object.values(zip.files).find((f) => /\.kml$/i.test(f.name));
   if (!kmlEntry) throw new Error('O arquivo KMZ não contém nenhum .kml interno.');
   return kmlEntry.async('text');
+}
+
+// Lê <GroundOverlay> (imagem sobreposta à área, ex: foto de drone importada no Google Earth
+// Pro). Usado por vegetation.js para analisar cor/vegetação a partir de uma imagem real.
+function parseGroundOverlaysFromText(kmlText) {
+  const xml = new DOMParser().parseFromString(kmlText, 'text/xml');
+  const overlays = [];
+
+  for (const go of Array.from(xml.getElementsByTagName('GroundOverlay'))) {
+    const nameEl = go.getElementsByTagName('name')[0];
+    const hrefEl = go.getElementsByTagName('href')[0];
+    const boxEl = go.getElementsByTagName('LatLonBox')[0];
+    const quadEl = go.getElementsByTagName('gx:LatLonQuad')[0];
+    if (!hrefEl) continue;
+
+    const name = nameEl ? nameEl.textContent.trim() : 'Imagem do KML';
+    const href = hrefEl.textContent.trim();
+
+    if (boxEl) {
+      const num = (tag) => {
+        const el = boxEl.getElementsByTagName(tag)[0];
+        return el ? Number(el.textContent) : 0;
+      };
+      overlays.push({
+        name,
+        href,
+        box: { north: num('north'), south: num('south'), east: num('east'), west: num('west'), rotation: num('rotation') },
+        supported: true,
+      });
+    } else if (quadEl) {
+      // gx:LatLonQuad descreve um quadrilátero livre (4 cantos arbitrários);
+      // não suportado nesta versão, que só lida com LatLonBox retangular.
+      overlays.push({ name, href, box: null, supported: false });
+    }
+  }
+
+  return overlays;
 }
 
 /* ---------------------------------------------------------------------- */

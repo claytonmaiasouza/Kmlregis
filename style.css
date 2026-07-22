@@ -222,6 +222,13 @@ select {
   display: inline-block;
 }
 
+.bounds-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
 .disclaimer {
   font-size: 0.8rem;
   color: var(--text-dim);
