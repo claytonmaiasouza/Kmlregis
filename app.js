@@ -12,6 +12,7 @@ const state = {
   mapLine: null,
   mapMarker: null,
   chart: null,
+  classifyLayer: null, // grupo de retângulos da classificação de área (ver classify.js)
 };
 
 const MAX_PROFILE_POINTS = 250;
@@ -29,9 +30,11 @@ const routePanel = document.getElementById('routePanel');
 const routeSelect = document.getElementById('routeSelect');
 const routeSummary = document.getElementById('routeSummary');
 const generateBtn = document.getElementById('generateBtn');
+const classifyBtn = document.getElementById('classifyBtn');
 const progress = document.getElementById('progress');
 const progressBar = document.getElementById('progressBar');
 const progressLabel = document.getElementById('progressLabel');
+const mapPanel = document.getElementById('mapPanel');
 const resultsPanel = document.getElementById('resultsPanel');
 const statsGrid = document.getElementById('statsGrid');
 const exportCsvBtn = document.getElementById('exportCsvBtn');
@@ -67,6 +70,8 @@ async function handleFile(file) {
   hideError();
   resultsPanel.hidden = true;
   routePanel.hidden = true;
+  mapPanel.hidden = true;
+  if (typeof classifyPanel !== 'undefined') classifyPanel.hidden = true;
 
   try {
     const isKmz = /\.kmz$/i.test(file.name) || file.type === 'application/vnd.google-earth.kmz';
@@ -186,7 +191,10 @@ function populateRouteSelect(routes) {
     opt.textContent = `${route.name} (${route.points.length} pontos${route.closed ? ', fechado' : ''})`;
     routeSelect.appendChild(opt);
   });
-  routeSelect.onchange = () => updateRouteSummary(Number(routeSelect.value));
+  routeSelect.onchange = () => {
+    updateRouteSummary(Number(routeSelect.value));
+    if (typeof classifyPanel !== 'undefined') classifyPanel.hidden = true;
+  };
   updateRouteSummary(0);
 }
 
@@ -194,10 +202,19 @@ function updateRouteSummary(index) {
   const route = state.routes[index];
   state.selectedRoute = route;
   const distMeters = totalDistance(route.points);
-  routeSummary.innerHTML = `
+
+  let summaryHtml = `
     <span>Pontos: <b>${route.points.length}</b></span>
     <span>Distância aproximada: <b>${formatDistance(distMeters)}</b></span>
   `;
+
+  classifyBtn.disabled = !route.closed;
+  if (route.closed) {
+    const areaM2 = polygonAreaM2(route.points);
+    summaryHtml += `<span>Área aproximada: <b>${formatArea(areaM2)}</b></span>`;
+  }
+
+  routeSummary.innerHTML = summaryHtml;
 }
 
 /* ---------------------------------------------------------------------- */
@@ -221,6 +238,27 @@ function totalDistance(points) {
   let d = 0;
   for (let i = 1; i < points.length; i++) d += haversineMeters(points[i - 1], points[i]);
   return d;
+}
+
+// Área de um polígono lat/lon via fórmula do shoelace, projetando para um
+// plano local (equiretangular) centrado no próprio polígono. Erro desprezível
+// para a escala de uma propriedade rural.
+function polygonAreaM2(points) {
+  const R = 6371000;
+  const toRad = (d) => (d * Math.PI) / 180;
+  const lat0 = toRad(points[0].lat);
+  const xy = points.map((p) => ({
+    x: toRad(p.lon) * R * Math.cos(lat0),
+    y: toRad(p.lat) * R,
+  }));
+
+  let area = 0;
+  for (let i = 0; i < xy.length; i++) {
+    const a = xy[i];
+    const b = xy[(i + 1) % xy.length];
+    area += a.x * b.y - b.x * a.y;
+  }
+  return Math.abs(area) / 2;
 }
 
 function cumulativeDistances(points) {
@@ -355,8 +393,9 @@ generateBtn.addEventListener('click', async () => {
     state.profile = { points: profilePoints, stats, rawRoute: route.points };
     renderResults(state.profile);
 
+    mapPanel.hidden = false;
     resultsPanel.hidden = false;
-    resultsPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    mapPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (err) {
     console.error(err);
     showError(err.message);
@@ -480,9 +519,10 @@ function renderChart(points) {
   });
 }
 
-function renderMap(rawPoints, profilePoints) {
-  const latlngs = rawPoints.map((p) => [p.lat, p.lon]);
-
+// Cria (uma única vez) e devolve a instância compartilhada do mapa Leaflet.
+// Usada tanto pelo perfil altimétrico quanto pela classificação de área.
+function ensureMap() {
+  mapPanel.hidden = false;
   if (!state.map) {
     state.map = L.map('map');
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -490,6 +530,13 @@ function renderMap(rawPoints, profilePoints) {
       maxZoom: 19,
     }).addTo(state.map);
   }
+  setTimeout(() => state.map.invalidateSize(), 50);
+  return state.map;
+}
+
+function renderMap(rawPoints, profilePoints) {
+  const latlngs = rawPoints.map((p) => [p.lat, p.lon]);
+  ensureMap();
 
   if (state.mapLine) state.map.removeLayer(state.mapLine);
   state.mapLine = L.polyline(latlngs, { color: '#4f8cff', weight: 4 }).addTo(state.map);
@@ -502,9 +549,6 @@ function renderMap(rawPoints, profilePoints) {
     fillColor: '#e5584f',
     fillOpacity: 1,
   }).addTo(state.map);
-
-  // Corrige o tamanho do mapa após ficar visível (estava com display:none)
-  setTimeout(() => state.map.invalidateSize(), 50);
 }
 
 function updateMapMarker(point) {
@@ -548,4 +592,9 @@ function downloadBlob(content, filename, mime) {
 
 function formatDistance(meters) {
   return meters >= 1000 ? `${(meters / 1000).toFixed(2)} km` : `${Math.round(meters)} m`;
+}
+
+function formatArea(m2) {
+  const ha = m2 / 10000;
+  return ha >= 1 ? `${ha.toFixed(2)} ha` : `${Math.round(m2)} m²`;
 }

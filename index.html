@@ -10,7 +10,7 @@
 <body>
   <header class="topbar">
     <h1>📍 Plano Altimétrico</h1>
-    <p>Abra um arquivo KML/KMZ do Google Earth e gere o perfil de elevação da rota</p>
+    <p>Abra um arquivo KML/KMZ do Google Earth: gere o perfil de elevação e classifique áreas da propriedade</p>
   </header>
 
   <main class="layout">
@@ -33,15 +33,29 @@
         <select id="routeSelect"></select>
       </div>
       <div class="route-summary" id="routeSummary"></div>
-      <button class="btn btn-primary" id="generateBtn">Gerar plano altimétrico</button>
+      <div class="actions">
+        <button class="btn btn-primary" id="generateBtn">Gerar plano altimétrico</button>
+        <button class="btn btn-primary" id="classifyBtn" disabled title="Selecione um trajeto fechado (Polígono) para habilitar">
+          Classificar área da propriedade
+        </button>
+      </div>
       <div class="progress" id="progress" hidden>
         <div class="progress-bar" id="progressBar"></div>
         <span id="progressLabel">Buscando altitudes…</span>
       </div>
+      <div class="progress" id="classifyProgress" hidden>
+        <div class="progress-bar" id="classifyProgressBar"></div>
+        <span id="classifyProgressLabel">Gerando grade de pontos…</span>
+      </div>
+    </section>
+
+    <section class="panel" id="mapPanel" hidden>
+      <h2>Mapa</h2>
+      <div id="map"></div>
     </section>
 
     <section class="panel panel-results" id="resultsPanel" hidden>
-      <h2>Resultado</h2>
+      <h2>Plano Altimétrico</h2>
 
       <div class="stats-grid" id="statsGrid"></div>
 
@@ -49,23 +63,37 @@
         <canvas id="elevationChart" height="90"></canvas>
       </div>
 
-      <div id="map"></div>
-
       <div class="actions">
         <button class="btn" id="exportCsvBtn">Exportar CSV</button>
         <button class="btn" id="exportPngBtn">Exportar gráfico (PNG)</button>
       </div>
+    </section>
+
+    <section class="panel panel-results" id="classifyPanel" hidden>
+      <h2>Classificação da Área</h2>
+
+      <div class="legend" id="classifyLegend"></div>
+      <div class="stats-grid" id="classifyStatsGrid"></div>
+
+      <p class="disclaimer">
+        Classificação aproximada para fins de planejamento, baseada em declividade (SRTM) e
+        hidrografia do OpenStreetMap. <strong>Não substitui</strong> o CAR, a delimitação oficial
+        de Reserva Legal/APP conforme a Lei 12.651/2012, nem a ART de um engenheiro agrônomo ou
+        florestal habilitado.
+      </p>
     </section>
   </main>
 
   <footer class="footer">
     Altitudes obtidas via <a href="https://www.opentopodata.org/" target="_blank" rel="noopener">OpenTopoData</a>
     (fallback: <a href="https://open-elevation.com/" target="_blank" rel="noopener">Open-Elevation</a>) — dados SRTM.
+    Hidrografia via <a href="https://overpass-api.de/" target="_blank" rel="noopener">OpenStreetMap/Overpass</a>.
   </footer>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <script src="app.js"></script>
+  <script src="classify.js"></script>
 </body>
 </html>

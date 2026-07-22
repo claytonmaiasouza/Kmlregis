@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Propriedade de Exemplo</name>
+    <Placemark>
+      <name>Fazenda Exemplo</name>
+      <Polygon>
+        <outerBoundaryIs>
+          <LinearRing>
+            <coordinates>
+              -46.6400,-23.4500,0
+              -46.6300,-23.4500,0
+              -46.6300,-23.4400,0
+              -46.6400,-23.4400,0
+              -46.6400,-23.4500,0
+            </coordinates>
+          </LinearRing>
+        </outerBoundaryIs>
+      </Polygon>
+    </Placemark>
+  </Document>
+</kml>
