@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Trilha de Exemplo</name>
+    <Placemark>
+      <name>Trilha Serra da Cantareira</name>
+      <LineString>
+        <coordinates>
+          -46.6333,-23.4500,0
+          -46.6300,-23.4450,0
+          -46.6250,-23.4400,0
+          -46.6200,-23.4380,0
+          -46.6150,-23.4360,0
+          -46.6100,-23.4340,0
+          -46.6050,-23.4300,0
+          -46.6000,-23.4280,0
+        </coordinates>
+      </LineString>
+    </Placemark>
+  </Document>
+</kml>

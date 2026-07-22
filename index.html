@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plano Altimétrico KML</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>📍 Plano Altimétrico</h1>
+    <p>Abra um arquivo KML/KMZ do Google Earth e gere o perfil de elevação da rota</p>
+  </header>
+
+  <main class="layout">
+    <section class="panel panel-upload" id="uploadPanel">
+      <div class="dropzone" id="dropzone">
+        <input type="file" id="fileInput" accept=".kml,.kmz" hidden>
+        <div class="dropzone-content">
+          <div class="dropzone-icon">📂</div>
+          <p><strong>Clique para escolher</strong> ou arraste um arquivo <code>.kml</code>/<code>.kmz</code></p>
+          <span class="hint">Exportado do Google Earth, Google My Maps, Strava, Wikiloc, etc.</span>
+        </div>
+      </div>
+      <div id="fileError" class="error-box" hidden></div>
+    </section>
+
+    <section class="panel" id="routePanel" hidden>
+      <h2>Rotas encontradas</h2>
+      <div class="field-row">
+        <label for="routeSelect">Selecione o trajeto a analisar</label>
+        <select id="routeSelect"></select>
+      </div>
+      <div class="route-summary" id="routeSummary"></div>
+      <button class="btn btn-primary" id="generateBtn">Gerar plano altimétrico</button>
+      <div class="progress" id="progress" hidden>
+        <div class="progress-bar" id="progressBar"></div>
+        <span id="progressLabel">Buscando altitudes…</span>
+      </div>
+    </section>
+
+    <section class="panel panel-results" id="resultsPanel" hidden>
+      <h2>Resultado</h2>
+
+      <div class="stats-grid" id="statsGrid"></div>
+
+      <div class="chart-wrap">
+        <canvas id="elevationChart" height="90"></canvas>
+      </div>
+
+      <div id="map"></div>
+
+      <div class="actions">
+        <button class="btn" id="exportCsvBtn">Exportar CSV</button>
+        <button class="btn" id="exportPngBtn">Exportar gráfico (PNG)</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Altitudes obtidas via <a href="https://www.opentopodata.org/" target="_blank" rel="noopener">OpenTopoData</a>
+    (fallback: <a href="https://open-elevation.com/" target="_blank" rel="noopener">Open-Elevation</a>) — dados SRTM.
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
